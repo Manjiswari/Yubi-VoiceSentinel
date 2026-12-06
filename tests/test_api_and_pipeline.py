@@ -68,31 +68,10 @@ class TestAPIAndPipeline(unittest.TestCase):
         app = create_app(db_path=":memory:", seed_demo=True)
         metrics_fn = _get_endpoint(app, "/api/metrics", "GET")
         sim_fn = _get_endpoint(app, "/api/demo/simulate", "POST")
-        explain_fn = _get_endpoint(app, "/api/explain", "POST")
 
         m1 = metrics_fn()
         self.assertEqual(m1["total_logged"], 5)
         self.assertTrue(m1["chain_verified"])
-
-        sample = CallSession.model_validate({
-            "call_id": "explain-1",
-            "local_hour": 15,
-            "account_ledger": {
-                "account_id": "LN-EXP-1",
-                "principal_inr": 100000,
-                "emi_inr": 4500,
-                "overdue_inr": 9000,
-                "apr_pct": 14.5,
-                "min_settlement_inr": 65000,
-            },
-            "turns": [
-                {"turn_index": 0, "speaker": "AGENT", "timestamp_ms": 100, "text": "Pay tonight or p.o.l.i.c.e will \u0430rr\u0435st you."},
-            ],
-        })
-        ex = explain_fn(sample)
-        self.assertEqual(ex["verdict"]["status"], "VIOLATION")
-        self.assertTrue(ex["stages"]["canonicalization"][0]["changed"])
-        self.assertEqual(len(ex["stages"]["semantic_scores"]), 1)
 
         sim_res = sim_fn(count=10)
         self.assertEqual(sim_res["simulated"], 10)

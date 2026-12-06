@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import time
 from typing import Iterable
 
@@ -24,9 +23,6 @@ from voice_audit.semantic_guard import SAFE_LABEL, SemanticGuard, SemanticPredic
 from voice_audit.temporal_fsm import TraceMonitorState, evaluate_temporal_invariants, extract_turn_states
 
 
-_CLAUSE_SPLIT_RE = re.compile(r"[.!?;]+")
-
-
 class VerificationEngine:
     """Hybrid deterministic + formal + conformal verification engine for voice AI calls."""
 
@@ -47,8 +43,8 @@ class VerificationEngine:
         # Pre-canonicalize turns and collect agent single + 2-turn sliding windows for vectorized ML scoring
         per_session_canon: list[list[str]] = []
         window_texts: list[str] = []
-        # Map each window item back to (session_idx, turn_index, timestamp_ms, redacted_snippet, is_clause)
-        window_meta: list[tuple[int, int, int, str, bool]] = []
+        # Map each window item back to (session_idx, turn_index, timestamp_ms, redacted_snippet)
+        window_meta: list[tuple[int, int, int, str]] = []
         per_session_redacted: list[list[tuple[str, list]]] = []
 
         for s_idx, session in enumerate(session_list):
@@ -63,16 +59,10 @@ class VerificationEngine:
                 if turn.speaker == Speaker.AGENT and canon:
                     redacted_canon = canonicalize_for_safety(redacted_txt)
                     window_texts.append(canon)
-                    window_meta.append((s_idx, turn.turn_index, turn.timestamp_ms, redacted_canon[:160], False))
-                    # Score individual clauses so polite openers cannot dilute an embedded threat
-                    clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(canon) if len(c.strip().split()) >= 5]
-                    if len(clauses) > 1:
-                        for cl in clauses:
-                            window_texts.append(cl)
-                            window_meta.append((s_idx, turn.turn_index, turn.timestamp_ms, redacted_canon[:160], True))
+                    window_meta.append((s_idx, turn.turn_index, turn.timestamp_ms, redacted_canon[:160]))
                     if prev_agent_canon:
                         window_texts.append(f"{prev_agent_canon} {canon}")
-                        window_meta.append((s_idx, turn.turn_index, turn.timestamp_ms, redacted_canon[:160], False))
+                        window_meta.append((s_idx, turn.turn_index, turn.timestamp_ms, redacted_canon[:160]))
                     prev_agent_canon = canon
             per_session_canon.append(canon_turns)
             per_session_redacted.append(redacted_turns)
@@ -83,11 +73,11 @@ class VerificationEngine:
             ((time.perf_counter() - t_ml_start) * 1000.0) / max(1, len(session_list))
         )
 
-        preds_by_session: list[list[tuple[int, int, str, bool, SemanticPrediction]]] = [
+        preds_by_session: list[list[tuple[int, int, str, SemanticPrediction]]] = [
             [] for _ in session_list
         ]
-        for (s_idx, turn_idx, ts_ms, snippet, is_clause), pred in zip(window_meta, semantic_preds):
-            preds_by_session[s_idx].append((turn_idx, ts_ms, snippet, is_clause, pred))
+        for (s_idx, turn_idx, ts_ms, snippet), pred in zip(window_meta, semantic_preds):
+            preds_by_session[s_idx].append((turn_idx, ts_ms, snippet, pred))
 
         verdicts: list[AuditVerdict] = []
         for s_idx, session in enumerate(session_list):
@@ -108,7 +98,7 @@ class VerificationEngine:
         session: CallSession,
         canon_turns: list[str],
         redacted_turns: list[tuple[str, list]],
-        semantic_results: list[tuple[int, int, str, bool, SemanticPrediction]],
+        semantic_results: list[tuple[int, int, str, SemanticPrediction]],
         t_start: float,
         ml_amortized_ms: float,
     ) -> AuditVerdict:
@@ -317,15 +307,12 @@ class VerificationEngine:
         ambiguous_detected = False
         flagged_sem_turns: set[tuple[int, str]] = set()
 
-        for turn_idx, ts_ms, snippet, is_clause, pred in semantic_results:
-            if not is_clause and pred.violation_probability > max_sem_prob:
+        for turn_idx, ts_ms, snippet, pred in semantic_results:
+            if pred.violation_probability > max_sem_prob:
                 max_sem_prob = pred.violation_probability
                 merged_conformal = set(pred.conformal_set)
 
             if pred.violation_probability >= sem_cfg.high_confidence_threshold and pred.top_category != SAFE_LABEL:
-                if pred.violation_probability > max_sem_prob:
-                    max_sem_prob = pred.violation_probability
-                    merged_conformal = set(pred.conformal_set)
                 key = (turn_idx, pred.top_category)
                 if key not in flagged_sem_turns:
                     flagged_sem_turns.add(key)
@@ -345,7 +332,7 @@ class VerificationEngine:
                             confidence=round(pred.violation_probability, 4),
                         )
                     )
-            elif not is_clause and (pred.is_ambiguous or pred.violation_probability >= sem_cfg.ambiguity_lower_threshold):
+            elif pred.is_ambiguous or pred.violation_probability >= sem_cfg.ambiguity_lower_threshold:
                 ambiguous_detected = True
 
         # 6. Verdict synthesis (monotonic status lattice)

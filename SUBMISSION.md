@@ -1,8 +1,8 @@
 Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
-Candidate Name: Manjiswari Jajula
-Institution & Roll Identifier: Vellore Institute Of Technology | 23BCE9340
-GitHub Repository Link: https://github.com/Manjiswari/Yubi-VoiceSentinel/
-Target Commit Hash: f365f36e30e75d1f18eb7e7e757de53ff7e5f71c
+Candidate Name: [Your Full Name]
+Institution & Roll Identifier: [Your College Name | Roll Number]
+GitHub Repository Link: [Your Public GitHub URL]
+Target Commit Hash: [Exact 7-to-40 char SHA before Sunday 5:00 PM IST]
 
 ## 1. Problem Definition
 Autonomous voice agents in regulated lending and collections execute 100,000+ daily calls where failures—pre-authentication debt disclosure, coercive threats, hallucinated APR/EMI terms, ignored Do-Not-Call (DND) requests, or unredacted PII—create immediate regulatory and customer harm. Auditing at this scale requires deterministic invariant enforcement, adversarial evasion resilience, and fail-closed uncertainty handling with sub-millisecond per-call overhead.
