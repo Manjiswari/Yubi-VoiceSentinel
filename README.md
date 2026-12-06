@@ -5,7 +5,7 @@ High-throughput, fail-closed verification framework that continuously audits aut
 ## Repository Structure
 
 ```text
-yubi-challenge-4/
+yubi-assessment/
 ├── README.md
 ├── SUBMISSION.md                  # Technical engineering write-up (<= 800 words)
 ├── Dockerfile                     # Reproducible container build
@@ -29,6 +29,7 @@ yubi-challenge-4/
 │       ├── adversarial.py         # Out-of-sample red-team generator & evasion mutator
 │       ├── benchmark.py           # Out-of-sample accuracy + 100,000-call scale benchmark
 │       ├── api.py                 # FastAPI service + live Audit Dashboard UI
+│       ├── static/index.html      # Interactive Conversation Auditor & Live Trace frontend
 │       └── cli.py                 # CLI entrypoint (`run`, `serve`)
 └── tests/
     ├── test_invariants.py
@@ -58,7 +59,7 @@ CallSession Stream (turns, ASR confidences, tool calls, AccountLedger)
 ### Local (Makefile / Python)
 
 ```bash
-# Run full invariant test suite + out-of-sample adversarial eval + 100,000-call benchmark (< 3 min)
+# Run full invariant test suite + out-of-sample adversarial eval + 100,000-call benchmark
 make run
 
 # Run only unit & invariant tests
